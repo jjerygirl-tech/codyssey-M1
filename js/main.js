@@ -1,0 +1,241 @@
+const GITHUB_USERNAME = "jjerygirl-tech";
+const THEME_STORAGE_KEY = "jihye-portfolio-theme";
+
+const state = {
+  theme: "light",
+  menuOpen: false,
+  scrollY: 0,
+  projectsStatus: "idle",
+  projects: [],
+  formErrors: { name: "", email: "", message: "" },
+};
+
+const selectors = {
+  header: document.querySelector(".site-header"),
+  menuButton: document.querySelector(".menu-toggle"),
+  menu: document.querySelector(".nav-links"),
+  themeButton: document.querySelector(".theme-toggle"),
+  projectsStatus: document.querySelector("#projects-status"),
+  projectGrid: document.querySelector("#project-grid"),
+  form: document.querySelector(".contact-form"),
+  formSuccess: document.querySelector("#form-success"),
+  backToTop: document.querySelector(".back-to-top"),
+};
+
+function renderTheme() {
+  document.documentElement.dataset.theme = state.theme;
+  document.querySelector('meta[name="theme-color"]').content = state.theme === "dark" ? "#171915" : "#ffffff";
+  selectors.themeButton.setAttribute("aria-pressed", String(state.theme === "dark"));
+  selectors.themeButton.setAttribute(
+    "aria-label",
+    state.theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환",
+  );
+
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, state.theme);
+  } catch {
+    // 저장이 제한된 브라우저에서는 현재 페이지의 테마만 바꿉니다.
+  }
+}
+
+function initTheme() {
+  try {
+    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+    if (savedTheme === "light" || savedTheme === "dark") state.theme = savedTheme;
+  } catch {
+    state.theme = "light";
+  }
+  renderTheme();
+}
+
+function renderMenu() {
+  selectors.menu.classList.toggle("is-open", state.menuOpen);
+  selectors.menuButton.setAttribute("aria-expanded", String(state.menuOpen));
+  selectors.menuButton.setAttribute("aria-label", state.menuOpen ? "메뉴 닫기" : "메뉴 열기");
+}
+
+function renderScrollUI() {
+  selectors.header.classList.toggle("is-scrolled", state.scrollY >= 60);
+  selectors.backToTop.hidden = state.scrollY < 300;
+}
+
+function escapeHTML(value = "") {
+  return String(value).replace(/[&<>"']/g, (character) => {
+    const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    return entities[character];
+  });
+}
+
+function renderProjects() {
+  selectors.projectsStatus.setAttribute("aria-busy", String(state.projectsStatus === "loading"));
+  selectors.projectGrid.innerHTML = "";
+
+  if (state.projectsStatus === "loading") {
+    selectors.projectsStatus.innerHTML = `
+      <div class="loading-state"><span class="loader" aria-hidden="true"></span><p>프로젝트를 불러오는 중이에요</p></div>`;
+    return;
+  }
+
+  if (state.projectsStatus === "error") {
+    selectors.projectsStatus.innerHTML = `
+      <div class="status-message">
+        <p>프로젝트를 불러오지 못했어요. 네트워크나 GitHub API 제한을 확인해 주세요.</p>
+        <button class="button button-secondary" id="retry-projects" type="button">다시 불러오기</button>
+      </div>`;
+    return;
+  }
+
+  if (state.projectsStatus === "empty") {
+    selectors.projectsStatus.innerHTML = '<div class="status-message"><p>아직 공개된 프로젝트가 없어요.</p></div>';
+    return;
+  }
+
+  selectors.projectsStatus.innerHTML = "";
+  selectors.projectGrid.innerHTML = state.projects.map((project) => {
+    const name = escapeHTML(project.name);
+    const description = escapeHTML(project.description || "프로젝트 설명을 준비 중이에요.");
+    const language = escapeHTML(project.language || "Learning");
+    const createdAt = new Date(project.created_at).toLocaleDateString("ko-KR", { year: "numeric", month: "short" });
+    const url = escapeHTML(project.html_url);
+
+    return `
+      <a class="project-card reveal is-visible" href="${url}" target="_blank" rel="noreferrer" aria-label="${name} GitHub 저장소 열기">
+        <div class="project-card-top">
+          <span class="project-language"><i class="language-dot" aria-hidden="true"></i>${language}</span>
+          <span class="project-stars" aria-label="별 ${project.stargazers_count}개">☆ ${project.stargazers_count}</span>
+        </div>
+        <h3>${name}</h3>
+        <p>${description}</p>
+        <div class="project-card-bottom"><span>Started ${createdAt}</span><span>저장소 보기 ↗</span></div>
+      </a>`;
+  }).join("");
+}
+
+async function loadProjects() {
+  state.projectsStatus = "loading";
+  renderProjects();
+
+  try {
+    const response = await fetch(
+      `https://api.github.com/users/${GITHUB_USERNAME}/repos?sort=created&direction=asc&per_page=100`,
+      { headers: { Accept: "application/vnd.github+json" } },
+    );
+    if (!response.ok) throw new Error(`GitHub API returned ${response.status}`);
+
+    const repositories = await response.json();
+    state.projects = repositories
+      .filter((repository) => !repository.fork)
+      .sort((first, second) => new Date(first.created_at) - new Date(second.created_at));
+    state.projectsStatus = state.projects.length ? "success" : "empty";
+  } catch {
+    state.projectsStatus = "error";
+  }
+
+  renderProjects();
+}
+
+function validateField(field) {
+  const value = field.value.trim();
+  if (!value) return "필수 입력 항목이에요.";
+  if (field.type === "email" && !field.validity.valid) return "이메일 형식을 확인해 주세요.";
+  return "";
+}
+
+function renderFormErrors() {
+  Object.entries(state.formErrors).forEach(([name, message]) => {
+    const field = selectors.form.elements.namedItem(name);
+    const error = document.querySelector(`#${name}-error`);
+    error.textContent = message;
+    field.setAttribute("aria-invalid", String(Boolean(message)));
+  });
+}
+
+function handleFormInput(event) {
+  const field = event.target;
+  if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+  if (!Object.hasOwn(state.formErrors, field.name)) return;
+
+  state.formErrors[field.name] = validateField(field);
+  renderFormErrors();
+}
+
+function handleFormSubmit(event) {
+  event.preventDefault();
+  Object.keys(state.formErrors).forEach((name) => {
+    state.formErrors[name] = validateField(selectors.form.elements.namedItem(name));
+  });
+  renderFormErrors();
+
+  if (Object.values(state.formErrors).some(Boolean)) {
+    selectors.form.querySelector('[aria-invalid="true"]')?.focus();
+    return;
+  }
+
+  selectors.formSuccess.textContent = "입력한 내용을 확인했어요. 이 과제 데모에서는 메시지가 실제로 전송되지 않아요.";
+  selectors.formSuccess.hidden = false;
+  selectors.form.reset();
+}
+
+function initReveal() {
+  const revealItems = document.querySelectorAll(".reveal");
+  if (!("IntersectionObserver" in window)) {
+    revealItems.forEach((item) => item.classList.add("is-visible"));
+    return;
+  }
+
+  const observer = new IntersectionObserver((entries, currentObserver) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("is-visible");
+        currentObserver.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.2 });
+
+  revealItems.forEach((item) => observer.observe(item));
+}
+
+function init() {
+  initTheme();
+  renderMenu();
+  renderScrollUI();
+  document.querySelector("#current-year").textContent = new Date().getFullYear();
+
+  selectors.themeButton.addEventListener("click", () => {
+    state.theme = state.theme === "light" ? "dark" : "light";
+    renderTheme();
+  });
+
+  selectors.menuButton.addEventListener("click", () => {
+    state.menuOpen = !state.menuOpen;
+    renderMenu();
+  });
+
+  selectors.menu.addEventListener("click", (event) => {
+    if (event.target.closest("a")) {
+      state.menuOpen = false;
+      renderMenu();
+    }
+  });
+
+  window.addEventListener("scroll", () => {
+    state.scrollY = window.scrollY;
+    renderScrollUI();
+  }, { passive: true });
+
+  selectors.backToTop.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  selectors.projectsStatus.addEventListener("click", (event) => {
+    if (event.target.closest("#retry-projects")) loadProjects();
+  });
+
+  selectors.form.addEventListener("input", handleFormInput);
+  selectors.form.addEventListener("submit", handleFormSubmit);
+
+  initReveal();
+  loadProjects();
+}
+
+init();
