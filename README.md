@@ -41,4 +41,12 @@ GitHub Pages 공개 주소: `https://jjerygirl-tech.github.io/codyssey-M1/`
 
 ## 화면 캡처
 
-제출용 데스크톱·모바일·다크 모드 캡처는 `docs/screenshots/`에 추가해야 합니다.
+데스크톱 화면, 모바일 메뉴 버튼, 다크 모드와 생성일 순으로 표시되는 프로젝트 카드를 캡처했습니다.
+
+![데스크톱 라이트 모드](docs/screenshots/desktop-light.png)
+
+![모바일 메뉴](docs/screenshots/mobile-light.png)
+
+![데스크톱 다크 모드](docs/screenshots/desktop-dark.png)
+
+![프로젝트 카드 생성일 순서](docs/screenshots/projects-order.png)
