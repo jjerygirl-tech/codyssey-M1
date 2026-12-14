@@ -7,6 +7,7 @@ const state = {
   scrollY: 0,
   projectsStatus: "idle",
   projects: [],
+  projectsErrorMessage: "",
   formErrors: { name: "", email: "", message: "" },
 };
 
@@ -79,7 +80,7 @@ function renderProjects() {
   if (state.projectsStatus === "error") {
     selectors.projectsStatus.innerHTML = `
       <div class="status-message">
-        <p>프로젝트를 불러오지 못했어요. 네트워크나 GitHub API 제한을 확인해 주세요.</p>
+        <p>${escapeHTML(state.projectsErrorMessage)}</p>
         <button class="button button-secondary" id="retry-projects" type="button">다시 불러오기</button>
       </div>`;
     return;
@@ -113,6 +114,7 @@ function renderProjects() {
 
 async function loadProjects() {
   state.projectsStatus = "loading";
+  state.projectsErrorMessage = "";
   renderProjects();
 
   try {
@@ -120,14 +122,28 @@ async function loadProjects() {
       `https://api.github.com/users/${GITHUB_USERNAME}/repos?sort=created&direction=asc&per_page=100`,
       { headers: { Accept: "application/vnd.github+json" } },
     );
-    if (!response.ok) throw new Error(`GitHub API returned ${response.status}`);
+    if (!response.ok) {
+      if (response.status === 403 || response.status === 429) {
+        state.projectsErrorMessage = "GitHub API 요청 한도에 도달했거나 접근이 제한됐어요. 잠시 후 다시 시도해 주세요.";
+      } else if (response.status >= 500) {
+        state.projectsErrorMessage = "GitHub API 서버에 문제가 있어요. 잠시 후 다시 시도해 주세요.";
+      } else {
+        state.projectsErrorMessage = "GitHub에서 저장소 정보를 가져오지 못했어요. 계정과 공개 저장소를 확인해 주세요.";
+      }
+      throw new Error(`GitHub API returned ${response.status}`);
+    }
 
     const repositories = await response.json();
     state.projects = repositories
       .filter((repository) => !repository.fork)
       .sort((first, second) => new Date(first.created_at) - new Date(second.created_at));
     state.projectsStatus = state.projects.length ? "success" : "empty";
-  } catch {
+  } catch (error) {
+    if (!state.projectsErrorMessage) {
+      state.projectsErrorMessage = error instanceof TypeError
+        ? "네트워크 연결을 확인한 뒤 다시 시도해 주세요."
+        : "GitHub 응답을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.";
+    }
     state.projectsStatus = "error";
   }
 
