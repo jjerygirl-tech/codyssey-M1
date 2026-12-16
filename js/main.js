@@ -1,12 +1,16 @@
 const GITHUB_USERNAME = "jjerygirl-tech";
 const THEME_STORAGE_KEY = "jihye-portfolio-theme";
+const SYSTEM_THEME_QUERY = "(prefers-color-scheme: dark)";
+const TYPEWRITER_CHARACTER_DELAY = 34;
 
 const state = {
   theme: "light",
+  themeMode: "system",
   menuOpen: false,
   scrollY: 0,
   projectsStatus: "idle",
   projects: [],
+  projectLanguageFilter: "all",
   projectsErrorMessage: "",
   formErrors: { name: "", email: "", message: "" },
 };
@@ -16,6 +20,7 @@ const selectors = {
   menuButton: document.querySelector(".menu-toggle"),
   menu: document.querySelector(".nav-links"),
   themeButton: document.querySelector(".theme-toggle"),
+  projectFilters: document.querySelector("#project-filters"),
   projectsStatus: document.querySelector("#projects-status"),
   projectGrid: document.querySelector("#project-grid"),
   form: document.querySelector(".contact-form"),
@@ -32,20 +37,37 @@ function renderTheme() {
     state.theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환",
   );
 
-  try {
-    localStorage.setItem(THEME_STORAGE_KEY, state.theme);
-  } catch {
-    // 저장이 제한된 브라우저에서는 현재 페이지의 테마만 바꿉니다.
+  if (state.themeMode === "manual") {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, state.theme);
+    } catch {
+      // 저장이 제한된 브라우저에서는 현재 페이지의 테마만 바꿉니다.
+    }
   }
 }
 
 function initTheme() {
+  let savedTheme = null;
   try {
-    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
-    if (savedTheme === "light" || savedTheme === "dark") state.theme = savedTheme;
+    savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
   } catch {
-    state.theme = "light";
+    savedTheme = null;
   }
+
+  if (savedTheme === "light" || savedTheme === "dark") {
+    state.theme = savedTheme;
+    state.themeMode = "manual";
+  } else {
+    const systemTheme = window.matchMedia(SYSTEM_THEME_QUERY);
+    state.themeMode = "system";
+    state.theme = systemTheme.matches ? "dark" : "light";
+    systemTheme.addEventListener("change", (event) => {
+      if (state.themeMode !== "system") return;
+      state.theme = event.matches ? "dark" : "light";
+      renderTheme();
+    });
+  }
+
   renderTheme();
 }
 
@@ -67,17 +89,65 @@ function escapeHTML(value = "") {
   });
 }
 
+async function typewriterLine(element, text) {
+  for (const character of Array.from(text)) {
+    element.textContent += character;
+    await new Promise((resolve) => window.setTimeout(resolve, TYPEWRITER_CHARACTER_DELAY));
+  }
+}
+
+function initTypewriter() {
+  const lines = [...document.querySelectorAll("[data-typewriter]")];
+  if (lines.length === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  const text = lines.map((line) => line.textContent.trim());
+  lines.forEach((line) => { line.textContent = ""; });
+
+  (async () => {
+    await new Promise((resolve) => window.setTimeout(resolve, 420));
+    for (let index = 0; index < lines.length; index += 1) {
+      await typewriterLine(lines[index], text[index]);
+    }
+  })();
+}
+
+function hideProjectFilters() {
+  selectors.projectFilters.hidden = true;
+  selectors.projectFilters.innerHTML = "";
+}
+
+function renderProjectFilters() {
+  const languages = [...new Set(state.projects.map((project) => project.language || "Learning"))]
+    .sort((first, second) => first.localeCompare(second));
+
+  if (state.projectLanguageFilter !== "all" && !languages.includes(state.projectLanguageFilter)) {
+    state.projectLanguageFilter = "all";
+  }
+
+  const filters = [
+    { value: "all", label: "전체" },
+    ...languages.map((language) => ({ value: language, label: language })),
+  ];
+
+  selectors.projectFilters.innerHTML = filters.map(({ value, label }) => `
+    <button class="project-filter" type="button" data-project-filter="${escapeHTML(value)}"
+      aria-pressed="${String(state.projectLanguageFilter === value)}">${escapeHTML(label)}</button>`).join("");
+  selectors.projectFilters.hidden = false;
+}
+
 function renderProjects() {
   selectors.projectsStatus.setAttribute("aria-busy", String(state.projectsStatus === "loading"));
   selectors.projectGrid.innerHTML = "";
 
   if (state.projectsStatus === "loading") {
+    hideProjectFilters();
     selectors.projectsStatus.innerHTML = `
       <div class="loading-state"><span class="loader" aria-hidden="true"></span><p>프로젝트를 불러오는 중이에요</p></div>`;
     return;
   }
 
   if (state.projectsStatus === "error") {
+    hideProjectFilters();
     selectors.projectsStatus.innerHTML = `
       <div class="status-message">
         <p>${escapeHTML(state.projectsErrorMessage)}</p>
@@ -87,12 +157,19 @@ function renderProjects() {
   }
 
   if (state.projectsStatus === "empty") {
+    hideProjectFilters();
     selectors.projectsStatus.innerHTML = '<div class="status-message"><p>아직 공개된 프로젝트가 없어요.</p></div>';
     return;
   }
 
   selectors.projectsStatus.innerHTML = "";
-  selectors.projectGrid.innerHTML = state.projects.map((project) => {
+  renderProjectFilters();
+  const visibleProjects = state.projects.filter((project) => {
+    const language = project.language || "Learning";
+    return state.projectLanguageFilter === "all" || language === state.projectLanguageFilter;
+  });
+
+  selectors.projectGrid.innerHTML = visibleProjects.map((project) => {
     const name = escapeHTML(project.name);
     const description = escapeHTML(project.description || "프로젝트 설명을 준비 중이에요.");
     const language = escapeHTML(project.language || "Learning");
@@ -219,6 +296,7 @@ function init() {
 
   selectors.themeButton.addEventListener("click", () => {
     state.theme = state.theme === "light" ? "dark" : "light";
+    state.themeMode = "manual";
     renderTheme();
   });
 
@@ -247,10 +325,19 @@ function init() {
     if (event.target.closest("#retry-projects")) loadProjects();
   });
 
+  selectors.projectFilters.addEventListener("click", (event) => {
+    const filterButton = event.target.closest("[data-project-filter]");
+    if (!filterButton) return;
+
+    state.projectLanguageFilter = filterButton.dataset.projectFilter;
+    renderProjects();
+  });
+
   selectors.form.addEventListener("input", handleFormInput);
   selectors.form.addEventListener("submit", handleFormSubmit);
 
   initReveal();
+  initTypewriter();
   loadProjects();
 }
 
