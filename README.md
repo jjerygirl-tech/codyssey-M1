@@ -120,9 +120,10 @@
 - **입력 중 검사:** `input` 이벤트에서 해당 필드의 오류와 `aria-invalid` 갱신
 - **제출 검사:** `submit` 이벤트에서 모든 필드를 다시 확인
 - **오류 처리:** 오류 문구를 표시하고 첫 번째 오류 필드로 포커스 이동
-- **전송:** Formspree 엔드포인트에 `fetch`와 `FormData`로 이름·보내는 사람 이메일·메시지 전송
+- **전송:** EmailJS REST API에 `fetch`로 이름·보내는 사람 이메일·메시지 전송 (외부 SDK 미사용)
 - **응답 처리:** 전송 중 버튼 잠금, 성공 시 입력 초기화, 네트워크·서버 오류 시 입력을 보존하고 안내
-- **엔드포인트 설정:** `index.html`의 폼 `data-form-endpoint`에 Formspree URL 입력. 현재 값은 비어 있어 실제 전송은 아직 연결 전이며, 설정 전에는 성공으로 표시하지 않음
+- **템플릿 변수:** `from_name`, `reply_to`, `message`를 EmailJS 템플릿에서 사용
+- **설정:** `index.html`의 폼에 Service ID, Template ID, Public Key를 입력. 현재 값은 비어 있어 실제 전송은 아직 연결 전이며, 설정 전에는 성공으로 표시하지 않음
 
 ### 2.5 스크롤 등장 애니메이션
 

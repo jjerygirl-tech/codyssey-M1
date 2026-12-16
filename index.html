@@ -192,11 +192,11 @@
           <div class="contact-intro reveal">
             <p class="section-kicker">04 / SAY HELLO</p>
             <h2 id="contact-title">이야기를<br /><span class="olive-text">나눠볼까요?</span></h2>
-            <p>함께 나누고 싶은 생각이나 질문이 있다면 편하게 남겨주세요.<br />이름과 보내는 분 이메일, 메시지를 입력해 주세요. 전송 설정을 연결하면 이메일로 전달돼요.</p>
+            <p>함께 나누고 싶은 생각이나 질문이 있다면 편하게 남겨주세요.<br />이름과 보내는 분 이메일, 메시지를 입력해 주세요. EmailJS 설정을 연결하면 이메일로 전달돼요.</p>
             <a class="contact-github" href="https://github.com/jjerygirl-tech" target="_blank" rel="noreferrer">GitHub에서 만나요 <span aria-hidden="true">↗</span></a>
           </div>
 
-          <form class="contact-form reveal" data-form-endpoint="" novalidate>
+          <form class="contact-form reveal" data-emailjs-service-id="" data-emailjs-template-id="" data-emailjs-public-key="" novalidate>
             <div class="form-field">
               <label for="sender-name">이름</label>
               <input id="sender-name" name="name" autocomplete="name" required aria-describedby="name-error" />
@@ -213,7 +213,7 @@
               <small class="field-error" id="message-error"></small>
             </div>
             <button class="button button-primary form-submit" type="submit">메시지 보내기 <span aria-hidden="true">↗</span></button>
-            <p class="form-note">실제 전송을 위해 Formspree 엔드포인트 연결이 필요해요.</p>
+            <p class="form-note">실제 전송을 위해 EmailJS Service ID, Template ID, Public Key 설정이 필요해요.</p>
             <p class="form-success" id="form-success" role="status" hidden></p>
           </form>
         </div>

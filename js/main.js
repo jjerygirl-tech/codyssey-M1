@@ -254,21 +254,16 @@ function handleFormInput(event) {
   selectors.formSuccess.classList.remove("is-error");
 }
 
-function formEndpoint() {
-  const configuredEndpoint = selectors.form.dataset.formEndpoint?.trim();
-  if (!configuredEndpoint) {
-    return { url: "", error: "Formspree 엔드포인트가 아직 설정되지 않았어요. 엔드포인트를 연결한 뒤 다시 보내주세요." };
-  }
-
-  try {
-    const endpoint = new URL(configuredEndpoint);
-    if (endpoint.protocol !== "https:" || endpoint.hostname !== "formspree.io" || !/^\/f\/[A-Za-z0-9_-]+$/.test(endpoint.pathname)) {
-      return { url: "", error: "Formspree 엔드포인트 주소를 확인해 주세요." };
-    }
-    return { url: endpoint.href, error: "" };
-  } catch {
-    return { url: "", error: "Formspree 엔드포인트 주소를 확인해 주세요." };
-  }
+function emailJsConfig() {
+  const config = {
+    serviceId: selectors.form.dataset.emailjsServiceId?.trim() ?? "",
+    templateId: selectors.form.dataset.emailjsTemplateId?.trim() ?? "",
+    publicKey: selectors.form.dataset.emailjsPublicKey?.trim() ?? "",
+  };
+  const isConfigured = Object.values(config).every(Boolean);
+  return isConfigured
+    ? { config, error: "" }
+    : { config: null, error: "EmailJS 설정이 아직 연결되지 않았어요. Service ID, Template ID, Public Key를 설정한 뒤 다시 보내주세요." };
 }
 
 function showFormStatus(message, isError = false) {
@@ -291,7 +286,7 @@ async function handleFormSubmit(event) {
     return;
   }
 
-  const { url, error } = formEndpoint();
+  const { config, error } = emailJsConfig();
   if (error) {
     showFormStatus(error, true);
     return;
@@ -303,23 +298,27 @@ async function handleFormSubmit(event) {
   showFormStatus("메시지를 보내는 중이에요.");
 
   try {
-    const response = await fetch(url, {
+    const response = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
       method: "POST",
-      headers: { Accept: "application/json" },
-      body: new FormData(selectors.form),
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        service_id: config.serviceId,
+        template_id: config.templateId,
+        user_id: config.publicKey,
+        template_params: {
+          from_name: selectors.form.elements.namedItem("name").value.trim(),
+          reply_to: selectors.form.elements.namedItem("email").value.trim(),
+          message: selectors.form.elements.namedItem("message").value.trim(),
+        },
+      }),
     });
-    let result = {};
-    try {
-      result = await response.json();
-    } catch {
-      result = {};
-    }
+    const responseText = (await response.text()).trim();
 
     if (!response.ok) {
-      const details = Array.isArray(result.errors)
-        ? result.errors.map((item) => item.message).filter(Boolean).join(" ")
-        : "";
-      throw new Error(details || `전송에 실패했어요. (${response.status})`);
+      throw new Error(responseText || `전송에 실패했어요. (${response.status})`);
     }
 
     selectors.form.reset();
