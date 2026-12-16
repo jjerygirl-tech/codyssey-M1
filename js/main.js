@@ -309,8 +309,9 @@ async function handleFormSubmit(event) {
         template_id: config.templateId,
         user_id: config.publicKey,
         template_params: {
-          from_name: selectors.form.elements.namedItem("name").value.trim(),
-          reply_to: selectors.form.elements.namedItem("email").value.trim(),
+          name: selectors.form.elements.namedItem("name").value.trim(),
+          email: selectors.form.elements.namedItem("email").value.trim(),
+          subject: "홈페이지에 새 문의가 도착했습니다",
           message: selectors.form.elements.namedItem("message").value.trim(),
         },
       }),
