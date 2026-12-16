@@ -196,8 +196,10 @@ html[data-theme="dark"] .theme-icon-moon { display: block; }
 .form-field [aria-invalid="true"] { border-bottom-color: #a33a2e; }
 .field-error { min-height: 18px; color: #a33a2e; font-size: .7rem; }
 .form-submit { justify-self: start; }
+.form-submit:disabled { cursor: wait; opacity: .65; }
 .form-note { color: var(--ink-soft); font-size: .68rem; }
 .form-success { padding: 12px; border-left: 2px solid var(--olive); background: var(--surface-soft); color: var(--ink); font-size: .78rem; }
+.form-success.is-error { border-left-color: #a33a2e; color: #a33a2e; }
 
 .site-footer { padding-block: 26px; border-top: 1px solid var(--line); background: var(--paper); }
 .footer-inner { display: flex; flex-wrap: wrap; align-items: center; gap: clamp(14px, 3vw, 36px); }

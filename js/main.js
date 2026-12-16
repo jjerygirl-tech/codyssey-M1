@@ -250,10 +250,37 @@ function handleFormInput(event) {
 
   state.formErrors[field.name] = validateField(field);
   renderFormErrors();
+  selectors.formSuccess.hidden = true;
+  selectors.formSuccess.classList.remove("is-error");
 }
 
-function handleFormSubmit(event) {
+function formEndpoint() {
+  const configuredEndpoint = selectors.form.dataset.formEndpoint?.trim();
+  if (!configuredEndpoint) {
+    return { url: "", error: "Formspree 엔드포인트가 아직 설정되지 않았어요. 엔드포인트를 연결한 뒤 다시 보내주세요." };
+  }
+
+  try {
+    const endpoint = new URL(configuredEndpoint);
+    if (endpoint.protocol !== "https:" || endpoint.hostname !== "formspree.io" || !/^\/f\/[A-Za-z0-9_-]+$/.test(endpoint.pathname)) {
+      return { url: "", error: "Formspree 엔드포인트 주소를 확인해 주세요." };
+    }
+    return { url: endpoint.href, error: "" };
+  } catch {
+    return { url: "", error: "Formspree 엔드포인트 주소를 확인해 주세요." };
+  }
+}
+
+function showFormStatus(message, isError = false) {
+  selectors.formSuccess.textContent = message;
+  selectors.formSuccess.classList.toggle("is-error", isError);
+  selectors.formSuccess.hidden = false;
+}
+
+async function handleFormSubmit(event) {
   event.preventDefault();
+  selectors.formSuccess.hidden = true;
+  selectors.formSuccess.classList.remove("is-error");
   Object.keys(state.formErrors).forEach((name) => {
     state.formErrors[name] = validateField(selectors.form.elements.namedItem(name));
   });
@@ -264,9 +291,50 @@ function handleFormSubmit(event) {
     return;
   }
 
-  selectors.formSuccess.textContent = "입력한 내용을 확인했어요. 이 과제 데모에서는 메시지가 실제로 전송되지 않아요.";
-  selectors.formSuccess.hidden = false;
-  selectors.form.reset();
+  const { url, error } = formEndpoint();
+  if (error) {
+    showFormStatus(error, true);
+    return;
+  }
+
+  const submitButton = selectors.form.querySelector(".form-submit");
+  submitButton.disabled = true;
+  selectors.form.setAttribute("aria-busy", "true");
+  showFormStatus("메시지를 보내는 중이에요.");
+
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      body: new FormData(selectors.form),
+    });
+    let result = {};
+    try {
+      result = await response.json();
+    } catch {
+      result = {};
+    }
+
+    if (!response.ok) {
+      const details = Array.isArray(result.errors)
+        ? result.errors.map((item) => item.message).filter(Boolean).join(" ")
+        : "";
+      throw new Error(details || `전송에 실패했어요. (${response.status})`);
+    }
+
+    selectors.form.reset();
+    Object.keys(state.formErrors).forEach((name) => { state.formErrors[name] = ""; });
+    renderFormErrors();
+    showFormStatus("메시지를 보냈어요. 연락 주셔서 감사합니다.");
+  } catch (sendError) {
+    const message = sendError instanceof TypeError
+      ? "네트워크 연결을 확인한 뒤 다시 시도해 주세요."
+      : sendError.message || "메시지를 보내지 못했어요. 잠시 후 다시 시도해 주세요.";
+    showFormStatus(message, true);
+  } finally {
+    submitButton.disabled = false;
+    selectors.form.removeAttribute("aria-busy");
+  }
 }
 
 function initReveal() {
